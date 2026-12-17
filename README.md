@@ -1,14 +1,22 @@
 # Pinwheel Scheduling
 
-Tools for constructing periodic schedules and verifying computer-assisted
-proofs for real-period pinwheel scheduling. The repository includes schedule
-certificates for the density bound 5/6 and the density bound 17/20 with minimum
-period at least 4.
+This repository contains tools and certificates for real-period pinwheel
+scheduling. Each row gives a sufficient condition for an instance with $n$
+tasks to admit a periodic schedule of length **less than $2^{n+1}$**.
+Both the density bound and the minimum period include equality.
+
+| Density at most | Minimum period | Density files (words) | Potential file (words) | Total words |
+| --- | --- | --- | --- | ---: |
+| 5/6 | 1 | [D1–D7](packing_plans/proof_5_6/) (1,479) | [P8](packing_plans/proof_5_6/P8.txt) (3,914) | 5,393 |
+| 17/20 | 4 | [D1–D8](packing_plans/proof_17_20/) (1,562) | [P9](packing_plans/proof_17_20/P9.txt) (7,831) | 9,393 |
+| 13/15 | 5 | [D1–D10](packing_plans/proof_13_15/) (12,061) | [P11](packing_plans/proof_13_15/P11.txt) (58,792) | 70,853 |
+
+The 28 certificate files contain 85,639 words in total.
 
 ## Instances, schedules, and domination
 
 A real-valued **instance** is a sequence of task periods
-$A=(a_1,\ldots,a_n)$ with $1\leq a_1\leq\cdots\leq a_n$; its **dimension** is $n$.
+$A=(a_1,\ldots,a_n)$ with $1\leq a_1\leq\cdots\leq a_n$. Its **dimension** is $n$.
 A **schedule** assigns one task to each day. It is **valid** for $A$ if, for
 every task $i$ and positive integer $\ell$, task $i$ occurs at least $\ell$ times
 in every block of $\lceil\ell a_i\rceil$ consecutive days. An instance is
@@ -28,30 +36,65 @@ intervals for $S_w$, before imposing the ordering of densities. A finite family
 of words dominates a domain if every density vector in that domain belongs to
 at least one of their dominance boxes.
 
+## What the certificates cover
+
+For a row of the table, let $B$ be the density bound and $m$ the minimum
+period. All files in that row use the same ordering and rate cap
+$1/m\geq d_1\geq\cdots\geq d_n>0$. The number in each filename is the
+dimension $n$.
+
+- `Dn.txt` covers the **density domain** $\mathrm D(A)\leq B$.
+- `Pn.txt` covers the **potential domain** $\mathrm P(A)\leq B$.
+
+We write $\mathcal D_n$ and $\mathcal P_n$ for the 5/6 domains. The superscripts
+$(4)$ and $(5)$ indicate the corresponding minimum periods for 17/20 and 13/15.
+
+### Folding and the period bound
+
+Let $k$ be the dimension of the potential file in the chosen row.
+For $n<k$, use the density file directly. For $n\geq k$, the density bound
+implies $\mathrm P(A)\leq B$. At each dimension $r>k$, let $x\leq y\leq z$ be the three
+smallest task densities. Replace $x,y$ by a single task of density $2y$ and
+reorder. The potential decreases by $\min(z,2y)-y\geq0$. Since the potential
+before the fold is at least $(r-1)y$, the new density satisfies
+$2y\leq 2B/(r-1)\leq 2B/k\leq 1/m$. Thus the minimum period is preserved.
+
+At dimension $k$, choose a dominating word from the potential file. Reverse
+each fold by alternating the occurrences of the merged task between its two
+children. In any window of $h$ days each child receives at least
+$\lfloor\lfloor 2hy\rfloor/2\rfloor=\lfloor hy\rfloor$ occurrences, enough
+for both children. If the merged task occurs an odd number of times per
+period, repeat the word twice to complete the alternation.
+
+Each unfolding adds one task and at most doubles the period. Thus the ratio
+of period length to $2^n$ cannot increase. The largest ratios in the files
+are $252/2^7=63/32$ for 5/6 (D7), $1008/2^9=63/32$ for 17/20 (P9), and
+$4080/2^{11}=255/128$ for 13/15 (P11). All three are strictly below 2.
+
 ## Installation
 
 Run the commands below from the project directory. Python 3.10 or newer is
-required. Install the Python dependencies, including pySMT and Z3, with
-[uv](https://docs.astral.sh/uv/):
+required. Use [uv](https://docs.astral.sh/uv/) to install the Python
+dependencies, including pySMT and Z3.
 
 ```sh
 uv sync
 ```
 
 The C++ programs require CMake 3.16 or newer, a C++20 compiler, and Boost with
-program_options. These dependencies are installed separately; on Debian/Ubuntu:
+`program_options`. On Debian or Ubuntu, install them with
 
 ```sh
 sudo apt install build-essential cmake libboost-dev libboost-program-options-dev
 ```
 
-Build the programs in Release mode:
+Build the programs in Release mode.
 
 ```sh
 uv run cpp-build
 ```
 
-Alternatively, invoke CMake directly:
+You can also invoke CMake directly.
 
 ```sh
 cmake -S cpp_src -B cpp_build -DCMAKE_BUILD_TYPE=Release
@@ -60,86 +103,76 @@ cmake --build cpp_build --parallel
 
 ## Verifying the supplied proofs
 
-After building the C++ programs, run:
+After building the C++ programs, run the command for each bound you want
+to verify.
 
 ```sh
 uv run check-proofs-5-6
 uv run check-proofs-17-20
+uv run check-proofs-13-15
 ```
 
-Each checker recomputes the dominance box of every stored word, then uses pySMT
-with Z3 to check domination of the required domain. The SMT query asks for a
-density vector in the domain outside all the dominance boxes. An unsatisfiable
-answer proves domination; a satisfying assignment gives an undominated density
-vector. The queries use linear real arithmetic with exact rational coefficients,
-preserving strict and inclusive endpoints.
+Each checker processes its files in order, from D1 to the final potential
+file. For each file, the [Python prover](pinwheel_scheduling_packing_prover.py)
+recomputes every dominance box from its word and submits **one query to Z3**
+through pySMT. The query asks whether an ordered density vector lies in the
+specified domain and outside every box. It uses exact rational coefficients
+and preserves strict and inclusive endpoints.
 
-The checkers do not search for additional words and return a nonzero exit status if
-any check fails. They report word counts, maximum word lengths, elapsed time,
+An unsatisfiable query proves coverage. A satisfying assignment identifies
+a gap in the supplied family. Another schedule might still cover that vector.
+The checkers disable schedule construction and return a nonzero exit status
+if any check fails. They report counts, maximum word lengths, elapsed time
 and the largest ratio of word length to `2**dimension`.
 
-Following the paper, $\mathcal D_n$ and $\mathcal P_n$ denote the density and
-potential domains for the 5/6 bound. Superscript $(4)$ denotes the domains for
-the 17/20 bound with minimum period at least 4. A certificate file `Dn.txt` or
-`Pn.txt` specifies a finite family of words dominating the corresponding domain.
-The exact domains checked are listed below; each row also imposes the stated
-upper bound on **every** task density.
+The three commands check 8, 9 and 11 files, respectively. Large queries can
+take a long time, especially P11 with 58,792 words. For a quick installation
+check, verify just the three words in [D2](packing_plans/proof_5_6/D2.txt).
 
-| Proof directory | Files | Domain | Quantity bounded | Bound | Maximum task density | Additional restrictions |
-| --- | --- | --- | --- | --- | --- | --- |
-| [proof_5_6](packing_plans/proof_5_6/) | D1.txt–D8.txt | $\mathcal D_n$, $1\leq n\leq8$ | Density | 5/6 | 1 | None |
-| [proof_5_6](packing_plans/proof_5_6/) | P9.txt | $\mathcal P_9$ | Potential | 5/6 | 1 | None |
-| [proof_17_20](packing_plans/proof_17_20/) | D1.txt–D9.txt | $\mathcal D_n^{(4)}$, $1\leq n\leq9$ | Density | 17/20 | 1/4 | None |
-| [proof_17_20](packing_plans/proof_17_20/) | P9.txt | $\mathcal P_9^{(4)}$ | Potential | 17/20 | 1/4 | $d_1\geq3/20$ |
-| [proof_17_20](packing_plans/proof_17_20/) | P10.txt | $\mathcal P_{10}^{(4)}$ | Potential | 17/20 | 1/4 | $d_1<3/20$ and $d_9<3/40$ |
-
-The paper combines these domination results with **folding** and **unfolding**
-to prove the general schedulability theorems. In particular, `P10.txt` certifies
-only the residual ten-task potential domain $\mathcal P_{10}^{(4)}$. Folding
-covers its complement in the full ten-task potential domain, including the
-boundaries $d_1=3/20$ and $d_9=3/40$. These dimension-reduction arguments are
-separate from the certificate checks.
+```sh
+uv run python pinwheel_scheduling_packing_prover.py \
+  --dimension 2 --density-bound 5/6 \
+  --certificate packing_plans/proof_5_6/D2.txt --recompute-boxes --max-steps 0
+```
 
 ## Using the prover
 
-List the available options:
+Use `--help` to list the available options.
 
 ```sh
 uv run python pinwheel_scheduling_packing_prover.py --help
 ```
 
-For example, verify domination of $\mathcal P_{10}^{(4)}$:
+The following command checks $\mathcal P_9^{(4)}$ on its own.
 
 ```sh
 uv run python pinwheel_scheduling_packing_prover.py \
-  --dimension 10 --potential-bound 17/20 --max-density 1/4 \
-  --bound 'd_1<3/20' --bound 'd_9<3/40' \
-  --certificate packing_plans/proof_17_20/P10.txt --recompute-boxes --max-steps 0
+  --dimension 9 --potential-bound 17/20 --max-density 1/4 \
+  --certificate packing_plans/proof_17_20/P9.txt --recompute-boxes --max-steps 0
 ```
 
-Repeat `--bound` to impose several restrictions on the ordered densities.
-Supported operators are `<`, `<=`, `>`, and `>=`; quote expressions to protect
-them from the shell. All bounds are parsed as exact fractions. `--min-density`
-is strict, while `--max-density`, `--density-bound`, and `--potential-bound`
+All bounds are parsed as exact fractions. `--min-density` is strict,
+while `--max-density`, `--density-bound`, and `--potential-bound`
 are inclusive. Use either `--density-bound` or `--potential-bound` to choose the
-quantity bounded; if neither is supplied, the density bound is 5/6.
+quantity bounded. The default is `--density-bound 5/6`.
 
 Certificate files contain one word per line, optionally followed by the
 coordinate bounds of its dominance box, as in the paper's example
 `AABACB,<1/2,<=1/3,<=1/6`. Here the first density bound is strict, while the
 other two include their endpoints. Use `--recompute-boxes` to recompute dominance
-boxes from the words; otherwise complete annotations are trusted.
+boxes from the words. Otherwise the prover trusts complete annotations.
 `--max-steps 0` checks domination without searching for additional words.
 An undominated density vector gives a nonzero exit status.
 
 With a positive step limit, the prover tries to construct a dominating word for
 each undominated density vector. On success, `--write-certificate FILE` writes all words
 used, including supplied words. `--partial-certificate FILE` appends newly found words
-as the search proceeds. The command-line options `--word`, `--certificate`, and
-`--library` supply words or files of words.
+as the search proceeds. Use `--word` and `--certificate` to supply the initial
+family. The `--library` option supplies words for constructing new schedules.
+The default search library is [combined.txt](packing_plans/combined.txt).
 
-The native tools can also be used directly to find a dominating word for a given
-density vector or compute the dominance box of a word:
+The C++ tools can also find a dominating word for a given density vector or
+compute the dominance box of a word directly.
 
 ```sh
 ./cpp_build/packing_schedule_find 1/2 1/2

@@ -11,12 +11,12 @@ def main() -> int:
     root = Path(__file__).resolve().parent.parent
     check = [sys.executable, str(root / 'pinwheel_scheduling_packing_prover.py'),
              '--recompute-boxes', '--max-steps', '0', '--max-density', '1']
-    cases = [(dimension, False) for dimension in range(1, 9)] + [(9, True)]
+    cases = [(dimension, False) for dimension in range(1, 8)] + [(8, True)]
     failures = 0
     total_time = 0
     total_words = 0
     max_ratio = 0
-    for dimension, potential, *bounds in cases:
+    for dimension, potential in cases:
         prefix = 'P' if potential else 'D'
         filename = f'{prefix}{dimension}.txt'
         certificate = root / 'packing_plans/proof_5_6' / filename
@@ -25,8 +25,6 @@ def main() -> int:
         max_ratio = max(max_ratio, max_len / 2**dimension)
         command = check + ['--dimension', str(dimension), '--certificate', str(certificate)]
         command.extend(['--potential-bound' if potential else '--density-bound', '5/6'])
-        for bound in bounds:
-            command.extend(['--bound', bound])
         domain = f'{prefix}_{dimension}'
         print(f'Checking certificate {certificate.name} for {domain}: {len(words)} words, maximum word length {max_len}', flush=True)
         start = time.monotonic()
